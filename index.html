@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>サンフランシスコ観光ガイド</title>
+    <script src='https://api.mapbox.com/mapbox-gl-js/v3.0.1/mapbox-gl.js'></script>
+    <link href='https://api.mapbox.com/mapbox-gl-js/v3.0.1/mapbox-gl.css' rel='stylesheet' />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f5f5;
+        }
+
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            font-size: 24px;
+            font-weight: 600;
+        }
+
+        #map {
+            width: 100%;
+            height: 60vh;
+        }
+
+        .info-panel {
+            background: white;
+            padding: 20px;
+            max-height: 40vh;
+            overflow-y: auto;
+        }
+
+        .spot-card {
+            background: white;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .spot-card h3 {
+            color: #667eea;
+            font-size: 18px;
+            margin-bottom: 12px;
+        }
+
+        .spot-image {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-bottom: 12px;
+        }
+
+        .spot-info {
+            font-size: 14px;
+            line-height: 1.6;
+            color: #333;
+        }
+
+        .spot-info p {
+            margin-bottom: 8px;
+        }
+
+        .spot-info strong {
+            color: #764ba2;
+            display: inline-block;
+            min-width: 80px;
+        }
+
+        .google-maps-link {
+            display: inline-block;
+            margin-top: 8px;
+            padding: 8px 16px;
+            background: #4285f4;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            transition: background 0.3s;
+        }
+
+        .google-maps-link:hover {
+            background: #357ae8;
+        }
+
+        .location-btn {
+            position: fixed;
+            bottom: 50vh;
+            right: 20px;
+            background: white;
+            border: none;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            cursor: pointer;
+            font-size: 24px;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .location-btn:active {
+            transform: scale(0.95);
+        }
+
+        .mapboxgl-popup {
+            max-width: 300px;
+        }
+
+        .mapboxgl-popup-content {
+            padding: 12px;
+            border-radius: 8px;
+        }
+
+        .popup-title {
+            font-weight: 600;
+            font-size: 16px;
+            color: #667eea;
+            margin-bottom: 4px;
+        }
+
+        .popup-description {
+            font-size: 13px;
+            color: #666;
+        }
+
+        @media (min-width: 768px) {
+            #map {
+                height: 100vh;
+            }
+
+            .info-panel {
+                position: fixed;
+                right: 0;
+                top: 80px;
+                width: 400px;
+                height: calc(100vh - 80px);
+                max-height: none;
+                box-shadow: -2px 0 10px rgba(0,0,0,0.1);
+            }
+
+            #map {
+                margin-right: 400px;
+            }
+
+            .location-btn {
+                bottom: auto;
+                top: 100px;
+                right: 420px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>🌉 サンフランシスコ観光ガイド</h1>
+    </header>
+
+    <div id="map"></div>
+    <button class="location-btn" id="locationBtn" title="現在地を表示">📍</button>
+
+    <div class="info-panel" id="infoPanel">
+        <h2 style="margin-bottom: 16px; color: #667eea;">観光スポット</h2>
+        <div id="spotsList"></div>
+    </div>
+
+    <script>
+        mapboxgl.accessToken = 'pk.eyJ1IjoidGFrdW1haGlyYWkiLCJhIjoiY21nc2xuaWZmMGtmYzJqcHZlbG9taThoNyJ9.zCKm1970Y4gHvxT4xdyR9w';
+
+        const spots = [
+            {
+                name: 'アルカトラズ島',
+                nameEn: 'Alcatraz Island',
+                coords: [-122.4230, 37.8267],
+                description: '悪名高い連邦刑務所があった島。アメリカで最も有名な刑務所の一つで、アル・カポネなどの凶悪犯が収容されていました。現在は国立公園として一般公開されています。',
+                hours: '9:00-18:00(季節により変動)',
+                contact: '+1 415-561-4900',
+                website: 'https://www.nps.gov/alca',
+                image: 'https://images.unsplash.com/photo-1501594907352-04cda38ebc29?w=800'
+            },
+            {
+                name: 'エクスプロラトリアム',
+                nameEn: 'Exploratorium',
+                coords: [-122.3973, 37.8016],
+                description: '科学・芸術・人間の知覚に関する体験型博物館。600以上の展示があり、子供から大人まで楽しめる人気スポットです。',
+                hours: '10:00-17:00(火曜休館)',
+                contact: '+1 415-528-4444',
+                website: 'https://www.exploratorium.edu',
+                image: 'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=800'
+            },
+            {
+                name: 'ロンバード・ストリート',
+                nameEn: 'Lombard Street',
+                coords: [-122.4187, 37.8021],
+                description: '「世界一曲がりくねった道」として有名な観光名所。8つのヘアピンカーブが続く急坂は、美しい花壇に囲まれています。',
+                hours: '24時間(写真撮影自由)',
+                contact: '観光スポット(公道)',
+                website: 'https://www.sftravel.com',
+                image: 'https://images.unsplash.com/photo-1555881698-e2bcf6c57e1f?w=800'
+            },
+            {
+                name: 'ウォルト・ディズニー・ファミリー博物館',
+                nameEn: 'Walt Disney Family Museum',
+                coords: [-122.4583, 37.8012],
+                description: 'ウォルト・ディズニーの生涯と功績を展示した博物館。初期のアニメーション作品から最新技術まで、ディズニーの創造性の歴史を学べます。',
+                hours: '10:00-18:00(火・水曜休館)',
+                contact: '+1 415-345-6800',
+                website: 'https://www.waltdisney.org',
+                image: 'https://images.unsplash.com/photo-1566133968991-0cc46c7e40af?w=800'
+            },
+            {
+                name: 'ゴールデンゲートブリッジ',
+                nameEn: 'Golden Gate Bridge',
+                coords: [-122.4783, 37.8199],
+                description: 'サンフランシスコのシンボル。全長2,737mの吊り橋で、その美しいオレンジ色は「インターナショナルオレンジ」と呼ばれています。歩いて渡ることも可能です。',
+                hours: '24時間(歩行者・自転車は5:00-21:00)',
+                contact: '+1 415-921-5858',
+                website: 'https://www.goldengatebridge.org',
+                image: 'https://images.unsplash.com/photo-1501594907352-04cda38ebc29?w=800'
+            },
+            {
+                name: 'グレース大聖堂',
+                nameEn: 'Grace Cathedral',
+                coords: [-122.4126, 37.7917],
+                description: 'ノブヒルに建つゴシック様式の美しい大聖堂。ステンドグラスや2つの屋外ラビリンスが有名。瞑想やコンサートも開催されています。',
+                hours: '月-土 8:00-18:00、日 8:00-19:00',
+                contact: '+1 415-749-6300',
+                website: 'https://www.gracecathedral.org',
+                image: 'https://images.unsplash.com/photo-1548625361-c32b6fd696e7?w=800'
+            },
+            {
+                name: 'フィッシャーマンズワーフ',
+                nameEn: "Fisherman's Wharf",
+                coords: [-122.4177, 37.8080],
+                description: '海沿いの人気観光エリア。新鮮なシーフード、お土産店、ストリートパフォーマンスが楽しめます。ピア39ではアシカも見られます。',
+                hours: '店舗により異なる(多くは10:00-21:00)',
+                contact: '各店舗へお問い合わせ',
+                website: 'https://www.fishermanswharf.org',
+                image: 'https://images.unsplash.com/photo-1506146332389-18140dc7b2fb?w=800'
+            },
+            {
+                name: 'チャイナタウン',
+                nameEn: 'Chinatown',
+                coords: [-122.4058, 37.7941],
+                description: '北米最大かつ最古の中華街。グラントアベニューのドラゴンゲートから入り、本格的な中華料理や雑貨店を楽しめます。',
+                hours: '店舗により異なる(多くは9:00-20:00)',
+                contact: '各店舗へお問い合わせ',
+                website: 'https://www.sanfranciscochinatown.com',
+                image: 'https://images.unsplash.com/photo-1555832835-d01669aeac97?w=800'
+            },
+            {
+                name: 'ツインピークス',
+                nameEn: 'Twin Peaks',
+                coords: [-122.4475, 37.7544],
+                description: '標高280mの双子の丘から、サンフランシスコ市街を360度パノラマで見渡せる絶景スポット。特に夕暮れ時と夜景がおすすめです。',
+                hours: '24時間',
+                contact: '公共展望スポット',
+                website: 'https://sfrecpark.org',
+                image: 'https://images.unsplash.com/photo-1567495524714-336f06da3865?w=800',
+                category: 'tourist'
+            },
+            {
+                name: 'トニーズ・ピザ・ナポレターナ',
+                nameEn: "Tony's Pizza Napoletana",
+                coords: [-122.4101, 37.7988],
+                description: 'ワールドピザチャンピオンのトニー・ジェミニャーニが経営する有名店。ナポリスタイルの本格ピザが楽しめます。薪窯で焼かれたマルゲリータが絶品。',
+                hours: '月-木 12:00-22:00、金-日 12:00-23:00',
+                contact: '+1 415-835-9888',
+                website: 'https://tonyspizzanapoletana.com',
+                image: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=800',
+                category: 'pizza'
+            },
+            {
+                name: 'デルフィーナ',
+                nameEn: 'Delfina',
+                coords: [-122.4184, 37.7616],
+                description: 'ミッション地区にある人気のイタリアンレストラン。地元の新鮮な食材を使った薄生地のピザが評判。カジュアルながら本格的な味わい。',
+                hours: '日-木 17:00-22:00、金-土 17:00-23:00',
+                contact: '+1 415-437-6800',
+                website: 'https://www.delfinasf.com',
+                image: 'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=800',
+                category: 'pizza'
+            },
+            {
+                name: 'ザ・ポリー・ピザ',
+                nameEn: 'The Polo Pizza',
+                coords: [-122.4161, 37.7858],
+                description: 'マリーナ地区の隠れた名店。ニューヨークスタイルの大きなピザスライスが人気。深夜まで営業しているので観光後の食事にも最適。',
+                hours: '月-木 11:00-01:00、金-土 11:00-02:00、日 11:00-00:00',
+                contact: '+1 415-776-7826',
+                website: 'https://www.thepollopizza.com',
+                image: 'https://images.unsplash.com/photo-1628840042765-356cda07504e?w=800',
+                category: 'pizza'
+            },
+            {
+                name: 'ゴールデン・ボーイ・ピザ',
+                nameEn: 'Golden Boy Pizza',
+                coords: [-122.4088, 37.7983],
+                description: 'ノースビーチの老舗ピザ屋。厚めのフォカッチャスタイルのピザが特徴。地元の人にも観光客にも愛される名店。クラムチャウダーピザがおすすめ。',
+                hours: '日-木 11:30-23:30、金-土 11:30-02:00',
+                contact: '+1 415-982-9738',
+                website: 'https://www.goldenboypizza.com',
+                image: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=800',
+                category: 'pizza'
+            },
+            {
+                name: 'ザッカリーズ・シカゴ・ピザ',
+                nameEn: "Zachary's Chicago Pizza",
+                coords: [-122.3981, 37.7924],
+                description: 'サンフランシスコで本格的なシカゴスタイルのディープディッシュピザが食べられる人気店。ボリューム満点で具沢山のピザが自慢。',
+                hours: '月-木 11:00-21:00、金-土 11:00-22:00、日 12:00-21:00',
+                contact: '+1 510-655-6385',
+                website: 'https://www.zacharys.com',
+                image: 'https://images.unsplash.com/photo-1571997478779-2adcbbe9ab2f?w=800',
+                category: 'pizza'
+            }
+        ];
+
+        const map = new mapboxgl.Map({
+            container: 'map',
+            style: 'mapbox://styles/mapbox/streets-v12',
+            center: [-122.4376, 37.7954],
+            zoom: 12
+        });
+
+        map.addControl(new mapboxgl.NavigationControl());
+
+        let userLocationMarker = null;
+
+        // スポットリストを表示
+        function renderSpotsList() {
+            const spotsList = document.getElementById('spotsList');
+            spotsList.innerHTML = spots.map((spot, index) => `
+                <div class="spot-card" onclick="flyToSpot(${index})">
+                    <h3>${spot.name}</h3>
+                    <img src="${spot.image}" alt="${spot.name}" class="spot-image" onerror="this.style.display='none'">
+                    <div class="spot-info">
+                        <p><strong>📍 場所:</strong> ${spot.nameEn}</p>
+                        <p><strong>🕐 営業時間:</strong> ${spot.hours}</p>
+                        <p><strong>📞 連絡先:</strong> ${spot.contact}</p>
+                        <p><strong>ℹ️ 説明:</strong> ${spot.description}</p>
+                        <a href="https://www.google.com/maps/search/?api=1&query=${spot.coords[1]},${spot.coords[0]}"
+                           target="_blank"
+                           class="google-maps-link"
+                           onclick="event.stopPropagation()">
+                            🗺️ Google Mapsで開く
+                        </a>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // マーカーとポップアップを追加
+        spots.forEach((spot, index) => {
+            const el = document.createElement('div');
+            el.className = 'marker';
+            el.style.width = '30px';
+            el.style.height = '30px';
+            el.style.cursor = 'pointer';
+            el.innerHTML = spot.category === 'pizza' ? '🍕' : '📍';
+            el.style.fontSize = '30px';
+
+            const popup = new mapboxgl.Popup({ offset: 25 })
+                .setHTML(`
+                    <div class="popup-title">${spot.name}</div>
+                    <div class="popup-description">${spot.nameEn}</div>
+                    <div style="margin-top: 8px; font-size: 12px;">
+                        <div>🕐 ${spot.hours}</div>
+                        <div>📞 ${spot.contact}</div>
+                        <a href="https://www.google.com/maps/search/?api=1&query=${spot.coords[1]},${spot.coords[0]}"
+                           target="_blank"
+                           style="display: inline-block; margin-top: 8px; padding: 6px 12px; background: #4285f4; color: white; text-decoration: none; border-radius: 4px; font-size: 11px;">
+                            🗺️ Google Mapsで開く
+                        </a>
+                    </div>
+                `);
+
+            new mapboxgl.Marker(el)
+                .setLngLat(spot.coords)
+                .setPopup(popup)
+                .addTo(map);
+        });
+
+        // スポットに飛ぶ
+        window.flyToSpot = function(index) {
+            map.flyTo({
+                center: spots[index].coords,
+                zoom: 15,
+                duration: 2000
+            });
+        };
+
+        // 現在地を取得
+        document.getElementById('locationBtn').addEventListener('click', () => {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const coords = [position.coords.longitude, position.coords.latitude];
+
+                        // 既存のマーカーを削除
+                        if (userLocationMarker) {
+                            userLocationMarker.remove();
+                        }
+
+                        // 新しいマーカーを追加
+                        const el = document.createElement('div');
+                        el.style.width = '20px';
+                        el.style.height = '20px';
+                        el.innerHTML = '🔵';
+                        el.style.fontSize = '20px';
+
+                        userLocationMarker = new mapboxgl.Marker(el)
+                            .setLngLat(coords)
+                            .setPopup(new mapboxgl.Popup().setHTML('<div class="popup-title">現在地</div>'))
+                            .addTo(map);
+
+                        map.flyTo({
+                            center: coords,
+                            zoom: 14,
+                            duration: 2000
+                        });
+                    },
+                    (error) => {
+                        alert('位置情報を取得できませんでした。設定を確認してください。');
+                    }
+                );
+            } else {
+                alert('このブラウザは位置情報をサポートしていません。');
+            }
+        });
+
+        renderSpotsList();
+    </script>
+</body>
+</html>
